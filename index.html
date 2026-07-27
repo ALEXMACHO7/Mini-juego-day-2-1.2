@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Máquina de la Garra - Premios en Puntos</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background: #0f172a;
+            color: white;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .pantalla {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.98);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .oculto { display: none !important; }
+        #menu-principal {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .tarjeta-juego {
+            background: #1e293b;
+            border: 3px solid #334155;
+            border-radius: 15px;
+            padding: 25px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            max-width: 280px;
+            width: 100%;
+        }
+        .tarjeta-juego.completado {
+            background: #064e3b;
+            border-color: #059669;
+            opacity: 0.7;
+            cursor: default;
+        }
+        .contenedor-maquina {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #0f172a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 90;
+        }
+        .panel-superior {
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 12px 10px;
+            background: rgba(15, 23, 42, 0.9);
+            box-sizing: border-box;
+            border-bottom: 3px solid #334155;
+            font-size: 15px;
+            font-weight: bold;
+        }
+        .caja-info {
+            background: #334155;
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 2px solid #475569;
+        }
+        /* Zona de la máquina arcade */
+        .arcade-cabinet {
+            width: 90%;
+            max-width: 340px;
+            height: 330px;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border: 4px solid #334155;
+            border-radius: 15px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+            margin: 10px 0;
+        }
+        /* Área inferior donde se acumulan las pelotas/premios */
+        .zona-premios {
+            position: absolute;
+            bottom: 10px;
+            width: 100%;
+            height: 70px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: flex-end;
+            gap: 8px;
+            padding: 0 15px;
+            box-sizing: border-box;
+        }
+        .pelota-premio {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+            box-shadow: inset -3px -3px 6px rgba(0,0,0,0.5), 0 2px 4px rgba(0,0,0,0.3);
+        }
+        /* Sistema de la garra */
+        #riel-garra {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        #cable-garra {
+            position: absolute;
+            top: 0;
+            left: 150px; /* Posición horizontal dinámica */
+            width: 4px;
+            height: 20px; /* Altura dinámica al bajar */
+            background: #94a3b8;
+            transform: translateX(-50%);
+        }
+        #pinza-garra {
+            position: absolute;
+            top: 20px; /* Coincide con la base del cable */
+            left: 150px;
+            transform: translateX(-50%);
+            width: 36px;
+            height: 24px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+        }
+        .brazo-izq, .brazo-der {
+            width: 8px;
+            height: 20px;
+            background: #cbd5e1;
+            border: 1px solid #64748b;
+            border-radius: 0 0 4px 4px;
+        }
+        .brazo-izq { transform: rotate(15deg); transform-origin: top left; }
+        .brazo-der { transform: rotate(-15deg); transform-origin: top right; }
+
+        /* Controles de la máquina */
+        .panel-controles {
+            width: 90%;
+            max-width: 340px;
+            background: #1e293b;
+            border: 3px solid #334155;
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+        }
+        .fila-botones {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .btn-arcade {
+            flex: 1;
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 12px;
+            font-weight: bold;
+            font-size: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 2px solid #93c5fd;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .btn-arcade:active {
+            transform: scale(0.96);
+        }
+        .btn-bajar {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            border-color: #fca5a5;
+        }
+        .btn-accion-principal {
+            background: linear-gradient(135deg, #10b981, #047857);
+            border-color: #6ee7b7;
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            border-radius: 10px;
+            color: white;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MENÚ PRINCIPAL -->
+    <div id="menu-principal">
+        <h1 style="color: #38bdf8; margin-bottom: 5px; font-size: 22px;">🕹️ Máquina de la Garra</h1>
+        <p style="color: #cbd5e1; font-size: 13px; margin-bottom: 20px; text-align: center; padding: 0 10px;">Atrapa pelotas de premios aleatorios. ¡Solo se puede jugar una vez!</p>
+        <div class="tarjeta-juego" id="tarjeta-maquina" onclick="verificarYComenzar()">
+            <div style="font-size:36px; margin-bottom:8px;">🧸</div>
+            <div style="font-size:15px; font-weight:bold; color:white;">Jugar Máquina de Premios</div>
+            <div id="estado-maquina" style="font-size:12px; color:#cbd5e1; margin-top:8px; font-weight:bold;">▶️ Jugar Ahora</div>
+        </div>
+    </div>
+
+    <!-- MINIJUEGO MÁQUINA DE LA GARRA -->
+    <div id="mg-garra" class="contenedor-maquina oculto">
+        <div class="panel-superior">
+            <div class="caja-info">⏱️ <span id="garra-timer">00:50</span></div>
+            <div class="caja-info">🏆 Pts: <span id="garra-puntos">0</span></div>
+        </div>
+
+        <div class="arcade-cabinet" id="arcade-cabinet">
+            <!-- Sistema de riel y cable de la garra -->
+            <div id="riel-garra">
+                <div id="cable-garra"></div>
+                <div id="pinza-garra">
+                    <div class="brazo-izq"></div>
+                    <div class="brazo-der"></div>
+                </div>
+            </div>
+            <!-- Zona inferior con las pelotas -->
+            <div class="zona-premios" id="zona-premios"></div>
+        </div>
+
+        <div id="garra-mensaje" style="font-size: 13px; font-weight: bold; color: #cbd5e1; text-align: center; padding: 0 10px;">¡Mueve la garra y presiona BAJAR!</div>
+
+        <div class="panel-controles">
+            <div class="fila-botones">
+                <button class="btn-arcade" ontouchstart="moverGarraIzquierda()" onmousedown="moverGarraIzquierda()">⬅️ Izquierda</button>
+                <button class="btn-arcade" ontouchstart="moverGarraDerecha()" onmousedown="moverGarraDerecha()">Derecha ➡️</button>
+            </div>
+            <button class="btn-arcade btn-bajar" id="btn-bajar" onclick="iniciarBajadaGarra()">⬇️ ¡BAJAR GARRA! ⬇️</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE RESULTADOS FINAL -->
+    <div id="pantalla-resultado" class="pantalla oculto">
+        <div style="background: #1e293b; border: 3px solid #334155; border-radius: 20px; padding: 25px; max-width: 300px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+            <h1 style="color: #38bdf8; font-size: 20px; margin-top: 0;">🎉 ¡Juego Terminado!</h1>
+            <p style="color: #cbd5e1; font-size: 13px; margin-bottom: 15px;">Has completado tu intento en la máquina de la garra.</p>
+            
+            <div style="background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 15px; margin-bottom: 20px;">
+                <div style="font-size: 13px; color: #94a3b8;">Puntuación total obtenida:</div>
+                <div id="resultado-final-puntos" style="font-size: 28px; font-weight: bold; color: #f59e0b; margin-top: 5px;">0 pts</div>
+            </div>
+
+            <button class="btn-accion-principal" onclick="location.reload()">Aceptar y Salir</button>
+        </div>
+    </div>
+
+    <script>
+        const CLAVE_MAQUINA_GARRA = 'feria_maquina_garra_jugado';
+        let datosMaquina = JSON.parse(localStorage.getItem(CLAVE_MAQUINA_GARRA)) || {
+            completado: false,
+            puntuacionObtenida: 0
+        };
+
+        // Si ya se jugó, bloquear desde el menú
+        if (datosMaquina.completado) {
+            let tarjeta = document.getElementById('tarjeta-maquina');
+            tarjeta.className = 'tarjeta-juego completado';
+            document.getElementById('estado-maquina').innerText = '✅ Ya jugado';
+            tarjeta.onclick = null;
+        }
+
+        function verificarYComenzar() {
+            if (datosMaquina.completado) return;
+            document.getElementById('menu-principal').style.display = 'none';
+            document.getElementById('mg-garra').classList.remove('oculto');
+            garraIniciarJuego();
+        }
+
+        // Variables del juego de la garra
+        const POSIBLES_PUNTOS = [30, 60, 90, 120, 150, 180, 210, 240, 270, 300];
+        let garraTimer = 50;
+        let garraTimerInterval = null;
+        let garraPuntosTotales = 0;
+        let garraPosicionX = 150; // Posición horizontal (de 20 a 300 dentro del contenedor)
+        let garraEstado = 'moviendo'; // 'moviendo', 'bajando', 'subiendo'
+        let pelotasEnJuego = [];
+
+        function garraIniciarJuego() {
+            garraTimer = 50;
+            garraPuntosTotales = 0;
+            garraPosicionX = 150;
+            garraEstado = 'moviendo';
+            document.getElementById('garra-puntos').innerText = 0;
+            document.getElementById('garra-timer').innerText = "00:50";
+            document.getElementById('garra-mensaje').innerText = "¡Mueve la garra y presiona BAJAR!";
+            document.getElementById('btn-bajar').disabled = false;
+
+            actualizarPosicionGarraVisual();
+            generarPelotasPremios();
+
+            if (garraTimerInterval) clearInterval(garraTimerInterval);
+            garraTimerInterval = setInterval(() => {
+                garraTimer--;
+                let segundosStr = garraTimer < 10 ? '0' + garraTimer : garraTimer;
+                document.getElementById('garra-timer').innerText = `00:${segundosStr}`;
+                if (garraTimer <= 0) {
+                    garraTerminarJuego();
+                }
+            }, 1000);
+        }
+
+        function generarPelotasPremios() {
+            let zona = document.getElementById('zona-premios');
+            zona.innerHTML = '';
+            pelotasEnJuego = [];
+
+            // Generar 8 pelotas distribuidas abajo con valores aleatorios de la lista
+            for (let i = 0; i < 8; i++) {
+                let valorAleatorio = POSIBLES_PUNTOS[Math.floor(Math.random() * POSIBLES_PUNTOS.length)];
+                let colorHex = obtenerColorPremio(valorAleatorio);
+                
+                let pelota = document.createElement('div');
+                pelota.className = 'pelota-premio';
+                pelota.style.background = colorHex;
+                pelota.style.color = '#fff';
+                pelota.innerText = '🎁';
+                
+                // Posición X aproximada dentro de la zona de premios (ancho 340px aprox)
+                let posX = 30 + (i * 35) + (Math.random() * 10 - 5);
+                pelota.dataset.x = posX;
+                pelota.dataset.puntos = valorAleatorio;
+                pelota.style.position = 'absolute';
+                pelota.style.left = posX + 'px';
+                pelota.style.bottom = '10px';
+
+                zona.appendChild(pelota);
+                pelotasEnJuego.push({ elemento: pelota, x: posX, puntos: valorAleatorio, atrapada: false });
+            }
+        }
+
+        function obtenerColorPremio(puntos) {
+            if (puntos <= 90) return '#3b82f6'; // Azul
+            if (puntos <= 180) return '#10b981'; // Verde
+            if (puntos <= 270) return '#f59e0b'; // Amarillo/Naranja
+            return '#ec4899'; // Rosa/Épico para 300
+        }
+
+        function moverGarraIzquierda() {
+            if (garraEstado !== 'moviendo') return;
+            garraPosicionX = Math.max(25, garraPosicionX - 15);
+            actualizarPosicionGarraVisual();
+        }
+
+        function moverGarraDerecha() {
+            if (garraEstado !== 'moviendo') return;
+            garraPosicionX = Math.min(315, garraPosicionX + 15);
+            actualizarPosicionGarraVisual();
+        }
+
+        function actualizarPosicionGarraVisual() {
+            document.getElementById('cable-garra').style.left = garraPosicionX + 'px';
+            document.getElementById('pinza-garra').style.left = garraPosicionX + 'px';
+        }
+
+        function iniciarBajadaGarra() {
+            if (garraEstado !== 'moviendo') return;
+            garraEstado = 'bajando';
+            document.getElementById('btn-bajar').disabled = true;
+            document.getElementById('garra-mensaje').innerText = "⬇️ Bajando la garra...";
+
+            let cable = document.getElementById('cable-garra');
+            let pinza = document.getElementById('pinza-garra');
+            
+            // 10 segundos para bajar toda la garra
+            let alturaMax = 240; // Altura hasta tocar el fondo
+            let tiempoBajada = 10000; // 10 segundos
+            let intervaloTiempo = 50;
+            let incrementoAltura = alturaMax / (tiempoBajada / intervaloTiempo);
+            let alturaActual = 20;
+
+            let timerBajada = setInterval(() => {
+                alturaActual += incrementoAltura;
+                cable.style.height = alturaActual + 'px';
+                pinza.style.top = alturaActual + 'px';
+
+                if (alturaActual >= alturaMax) {
+                    clearInterval(timerBajada);
+                    // Evaluar si atrapó alguna pelota cercana
+                    evaluarAtrapada();
+                }
+            }, intervaloTiempo);
+        }
+
+        function evaluarAtrapada() {
+            document.getElementById('garra-mensaje').innerText = "⬆️ Subiendo con el premio...";
+            let cable = document.getElementById('cable-garra');
+            let pinza = document.getElementById('pinza-garra');
+
+            // Buscar si hay una pelota cerca de la posición X de la garra (margen de 25px)
+            let pelotaGanada = null;
+            for (let p of pelotasEnJuego) {
+                if (!p.atrapada && Math.abs(garraPosicionX - p.x) < 28) {
+                    pelotaGanada = p;
+                    break;
+                }
+            }
+
+            // Subir la garra (toma otros 3 segundos)
+            let alturaMax = 240;
+            let tiempoSubida = 3000;
+            let intervaloTiempo = 50;
+            let decrementoAltura = alturaMax / (tiempoSubida / intervaloTiempo);
+            let alturaActual = alturaMax;
+
+            let timerSubida = setInterval(() => {
+                alturaActual -= decrementoAltura;
+                cable.style.height = alturaActual + 'px';
+                pinza.style.top = alturaActual + 'px';
+
+                // Si atrapó una pelota, hacer que suba junto con la pinza
+                if (pelotaGanada) {
+                    pelotaGanada.elemento.style.bottom = (250 - alturaActual) + 'px';
+                }
+
+                if (alturaActual <= 20) {
+                    clearInterval(timerSubida);
+                    
+                    if (pelotaGanada) {
+                        pelotaGanada.atrapada = true;
+                        pelotaGanada.elemento.style.display = 'none';
+                        
+                        // Sumar puntos obtenidos de esa pelota
+                        let puntosObtenidos = pelotaGanada.puntos;
+                        garraPuntosTotales += puntosObtenidos;
+                        document.getElementById('garra-puntos').innerText = garraPuntosTotales;
+                        document.getElementById('garra-mensaje').innerText = `🎉 ¡Conseguiste una pelota de +${puntosObtenidos} pts!`;
+                    } else {
+                        document.getElementById('garra-mensaje').innerText = "❌ ¡Fallaste! No atrapaste ninguna pelota.";
+                    }
+
+                    // Verificar si quedan pelotas, si no, generar más o dejar continuar
+                    setTimeout(() => {
+                        if (garraTimer > 0) {
+                            garraEstado = 'moviendo';
+                            document.getElementById('btn-bajar').disabled = false;
+                            document.getElementById('garra-mensaje').innerText = "¡Mueve la garra y presiona BAJAR!";
+                        }
+                    }, 1500);
+                }
+            }, intervaloTiempo);
+        }
+
+        function garraTerminarJuego() {
+            clearInterval(garraTimerInterval);
+            garraEstado = 'terminado';
+
+            // Guardar en localStorage que ya se jugó
+            datosMaquina.completado = true;
+            datosMaquina.puntuacionObtenida = garraPuntosTotales;
+            localStorage.setItem(CLAVE_MAQUINA_GARRA, JSON.stringify(datosMaquina));
+
+            // Ocultar pantalla del juego y mostrar resultado final
+            document.getElementById('mg-garra').classList.add('oculto');
+            document.getElementById('resultado-final-puntos').innerText = garraPuntosTotales + " pts";
+            document.getElementById('pantalla-resultado').classList.remove('oculto');
+        }
+    </script>
+</body>
+                                            </html>
+                                            
